@@ -1,0 +1,11 @@
+{
+  "package": "@johorion/magpie-scnet-proxy",
+  "name": "超算互联网（反代）",
+  "providers": [
+    "scnet-proxy"
+  ],
+  "summary": {
+    "en": "SCNet (supercomputing internet) reverse proxy: phone-code / password / API-key sign-in over the public web API (no desktop client), a real free-quota progress bar, and automatic daily claim of the client activity rewards.",
+    "zh": "超算互联网（SCNet）反代：手机验证码 / 账号密码 / API Key 三种纯网络登录（不需要桌面客户端），真实免费额度进度条，并自动领取客户端活动福利。"
+  }
+}
