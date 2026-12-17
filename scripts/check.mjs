@@ -31,7 +31,8 @@ for (const f of ["src/context.mjs", "src/http.mjs", "src/session.mjs", "src/logi
 if (!(pkg.files ?? []).includes("src")) fail.push("package.json files 必须包含 src");
 else ok.push("files");
 
-const iconSrc = read("src/icon.mjs").match(/export const ICON = ("[\s\S]*?");/)?.[1];
+const iconMatch = read("src/icon.mjs").match(/export const ICON = ("[\s\S]*?");/)?.[1];
+const iconSrc = iconMatch ? JSON.parse(iconMatch) : "";
 if (!iconSrc) fail.push("src/icon.mjs 里没有 export const ICON");
 else if (pkg.magpie?.icon !== iconSrc) fail.push("magpie.icon 与 src/icon.mjs 的 ICON 不同值（插件行会变灰方块）");
 else ok.push("icon 同值");
