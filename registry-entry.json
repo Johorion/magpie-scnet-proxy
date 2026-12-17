@@ -5,7 +5,7 @@
     "scnet-proxy"
   ],
   "summary": {
-    "en": "SCNet (supercomputing internet) reverse proxy: phone-code / password / API-key sign-in over the public web API (no desktop client), a real free-quota progress bar, and automatic daily claim of the client activity rewards.",
-    "zh": "超算互联网（SCNet）反代：手机验证码 / 账号密码 / API Key 三种纯网络登录（不需要桌面客户端），真实免费额度进度条，并自动领取客户端活动福利。"
+    "en": "SCNet proxy: phone-code / password / desktop-client import / API-key sign-in, desktop-client-style session renewal (sliding session, desktop-token swap, silent password re-login), a real free-quota progress bar, and automatic daily reward claims.",
+    "zh": "超算互联网（SCNet）反代：手机验证码 / 账号密码 / 客户端导入 / API Key 四种登录，照桌面客户端的登录续期（会话滑动、token 换票、密码静默重登），真实免费额度进度条，自动领取每日福利。"
   }
 }
