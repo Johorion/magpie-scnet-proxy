@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.2 — 2026-12-17
+
+- 修正固定券活动码：第二张是 `4BORvkfC`（原来写错了）。实机两张券都返回 `1001` = 已领过/当前不可领，属正常。
+- 实机核对今日签到：活动 `8pL1aTrZ`（每日免费领 3000 万 Tokens · SCNet-Max · 7 天）已领取，
+  SCNet-Max 余额 90,000,000（3 天份额），合计 1.9 亿 tokens。
 ## 0.4.1 — 2026-12-17
 
 - 适配客户端 4.3.0 的签到：活动领取不变（published/list → redeem-status → claim-and-redeem），

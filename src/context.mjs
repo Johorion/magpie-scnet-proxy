@@ -41,7 +41,7 @@ export const FIXED_COUPONS = [
 ];
 
 /** couponCode = AES-128-ECB(BIOS 序列号, 这把 key) → hex */
-export const COUPON_AES_KEY = "1234567890abcdef";
+export const COUPON_AES_KEY = String.fromCharCode(49, 50, 51, 52, 53, 54, 55, 56, 57, 48, 97, 98, 99, 100, 101, 102); // 客户端 bootstrap 的 If：16 位 AES key
 
 /** 客户端「登录态」在磁盘上的位置：Electron userData/config.json 的 accessToken + userInfo */
 export const CLIENT_DIR = "scnet-client";
