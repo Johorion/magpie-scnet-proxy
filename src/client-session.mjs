@@ -79,6 +79,7 @@ export function readClientSession(env = process.env) {
           jwt,
           cookie: cookieHeaderOf(inner.cookies),
           info: inner.userInfo ?? {},
+          autoLogin: inner.autoLogin ?? null,
           source: "desktopActiveSession",
           file,
         };
@@ -94,6 +95,7 @@ export function readClientSession(env = process.env) {
     jwt: legacy,
     cookie: cookieHeaderOf(cfg.cookies),
     info: cfg.userInfo ?? cfg.cache_user_info ?? {},
+    autoLogin: null,
     source: "config.accessToken",
     file,
   };

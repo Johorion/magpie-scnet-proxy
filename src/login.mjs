@@ -32,17 +32,18 @@ export async function loginByPasswordAccount(username, password, fetchImpl = glo
   const passwordCipher = rsaEncryptPassword(password);
   const res = await postForm(
     AUTH.passwordLogin,
-    { username, password: passwordCipher, encrypted: "true", isSevenDaysValidity: "true" },
+    { username, password: passwordCipher, captcha: "", captchaKey: "", encrypted: "true", isSevenDaysValidity: "true" },
     "",
     fetchImpl,
   );
   const body = res.json ?? {};
   const biz = String(body.code ?? "");
   if (!res.ok || (biz && biz !== "0")) {
-    throw new ScnetError(`账号密码登录失败：${body.msg ?? res.text.slice(0, 120)}`, {
-      status: res.status === 200 ? 401 : res.status,
-      code: biz,
-    });
+    const hint =
+      biz === "1014"
+        ? "账号或密码不对（1014）：用户名要填登录名（如 actdly63ba），不是手机号；忘记密码就用「手机号 + 短信验证码」或「从本机超算客户端导入」"
+        : `账号密码登录失败：${body.msg ?? res.text.slice(0, 120)}`;
+    throw new ScnetError(hint, { status: res.status === 200 ? 401 : res.status, code: biz });
   }
   const out = sessionFromLogin(res, body);
   return { ...out, passwordCipher };
@@ -75,7 +76,15 @@ export async function importFromClient(fetchImpl = globalThis.fetch) {
     }
   } catch (error) {
     if (!isSessionError(error)) throw error;
-    throw new ScnetError("客户端里的登录态也过期了：打开客户端让它自动登录一次，再回来导入", { status: 401, signIn: "expired" });
+    // 客户端若「记住密码」，就用它存的账号密码重登一次（和客户端 T() 的兜底一样）
+    const auto = found.autoLogin;
+    if (auto?.username && auto?.password) {
+      const relogin = await loginByPasswordAccount(String(auto.username), String(auto.password), fetchImpl);
+      session = relogin.session;
+      via = `${found.source}+autoLogin`;
+    } else {
+      throw new ScnetError("客户端里的登录态也过期了：打开客户端让它自动登录一次，再回来导入", { status: 401, signIn: "expired" });
+    }
   }
   const { key } = await activityApiKey(session, fetchImpl);
   const info = found.info ?? {};

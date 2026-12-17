@@ -1,6 +1,6 @@
 {
   "name": "@johorion/magpie-scnet-proxy",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "超算互联网（SCNet）反代插件：手机号验证码 / 账号密码 / 客户端导入 / API Key 四种登录，照客户端做的登录续期（会话滑动 + 桌面 token 换票 + 账号密码静默重登），额度进度条与每日福利自动领取。",
   "type": "module",
   "main": "./index.mjs",

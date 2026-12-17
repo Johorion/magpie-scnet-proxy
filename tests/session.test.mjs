@@ -116,3 +116,13 @@ test("credentialsOf 只认 metadata 里的 username/passwordCipher", () => {
   assert.deepEqual(credentialsOf({ metadata: { username: "u", passwordCipher: "p" } }), { username: "u", passwordCipher: "p" });
   assert.deepEqual(credentialsOf({}), { username: "", passwordCipher: "" });
 });
+
+test("密码登录 1014：文案指出要填登录名而不是手机号", async () => {
+  const fetchImpl = route({
+    "/loginDesktopClient.action": () => json({ code: "1014", msg: "user not exits or password is not correct" }),
+  });
+  await assert.rejects(
+    () => loginByPasswordAccount("13800000000", "pw", fetchImpl),
+    (e) => e.code === "1014" && /登录名/.test(e.message) && /短信验证码/.test(e.message),
+  );
+});
