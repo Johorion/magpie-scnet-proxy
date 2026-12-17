@@ -51,6 +51,15 @@ auth.refresh（到点自动跑）→ src/session.mjs renewSession
    `/acx/market/coupon/redeem-status`（`status` 0 未领、20 已领）→ `/acx/market/coupon/claim-and-redeem {activityCode}`。
 7. **客户端磁盘登录态**：`%APPDATA%\scnet-client\config.json` 的 `accessToken` + `userInfo`（含 `tokenList` 集群 token）。
    客户端自己续期成功后会写回这里，所以「导入」拿到的往往就是刚续过的。
+8. **客户端 4.3.0 的会话存储变了**：`config.json` 只剩 `desktopActiveSession: {baseUrl, userId, userName, lastUsedAt, encrypted}`。
+   `encrypted` = `local:` + base64(nonce12 + tag16 + ciphertext)，AES-256-GCM，
+   密钥 = sha256(JSON.stringify(`["desktop-account/local-v1", userData, baseUrl, userId]`))。
+   解开是 `{accessToken, userInfo, cookies}`；`cookies` 是 `{0:["jsessionid","jsessionid=…"],1:["Token","Token=…"]}`，
+   Cookie 头要把每项第二个元素拼起来。这版 token 载荷是 `{userId, user, expireTime(ms 字符串), role}`，有效期 **7 天**（不是 30 分钟）。
+9. **每日签到（4.3.0）**：活动还是 `published/list`→`redeem-status`→`claim-and-redeem`；
+   客户端另外会自动领两张固定券 `POST /acx/market/coupon/activity/redeem`：
+   `2kFHnfgb` 的 couponCode = AES-128-ECB(BIOS 序列号, key `1234567890abcdef`) 的 hex，`4BORvkfC` 不带 couponCode；
+   `code 1001` = 已领过/不可领。序列号取法和客户端一样：`wmic bios get serialnumber /value`，取不到再 `powershell (Get-CimInstance Win32_BIOS).SerialNumber`。
 
 ## 三、静默坑
 

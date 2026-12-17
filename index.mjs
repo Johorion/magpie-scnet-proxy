@@ -1,9 +1,10 @@
 import { CATALOG } from "./src/catalog.mjs";
-import { CLAIM_COOLDOWN_MS, claimBenefits, claimMemo, rememberClaim } from "./src/checkin.mjs";
+import { CLAIM_COOLDOWN_MS, claimDaily, claimMemo, rememberClaim } from "./src/checkin.mjs";
 import { BASE, PROVIDER, PROVIDER_NAME, WWW } from "./src/context.mjs";
 import { isSessionError } from "./src/http.mjs";
 import { ICON } from "./src/icon.mjs";
 import { activityApiKey, importFromClient, loginByPasswordAccount, loginBySmsCode, sendSmsCode } from "./src/login.mjs";
+import { tokenExpiryMs } from "./src/client-session.mjs";
 import { credentialsOf, jwtExpiryMs, renewSession } from "./src/session.mjs";
 import { readUsage } from "./src/usage.mjs";
 
@@ -32,7 +33,7 @@ export const ScnetProxyPlugin = async ({ client } = {}, options = {}) => {
     }
   };
 
-  const expiresOf = (jwt) => jwtExpiryMs(jwt) || Date.now() + SESSION_TTL_MS;
+  const expiresOf = (jwt) => tokenExpiryMs(jwt) || jwtExpiryMs(jwt) || Date.now() + SESSION_TTL_MS;
 
   const persist = async (auth) => {
     try {
@@ -177,7 +178,7 @@ export const ScnetProxyPlugin = async ({ client } = {}, options = {}) => {
               return await finishLogin(
                 got.session,
                 got.uid,
-                { username: got.username, phone: got.phone, source: `client:${got.via}` },
+                { username: got.userName, phone: got.phone, source: `client:${got.via}` },
                 got.phone || got.username || got.uid,
               );
             } catch (e) {
@@ -254,7 +255,7 @@ export const ScnetProxyPlugin = async ({ client } = {}, options = {}) => {
 
         const result = await (async () => {
           try {
-            const r = await withSession(auth, (session) => claimBenefits(session, fetchImpl));
+            const r = await withSession(auth, (session) => claimDaily(session, { fetchImpl }));
             if (r.claimed) return { outcome: "claimed", credit: r.claimed, message: r.message };
             if (r.already) return { outcome: "done", message: r.message };
             return { outcome: "failed", message: `福利未领取：${r.message}` };
@@ -274,7 +275,7 @@ export const ScnetProxyPlugin = async ({ client } = {}, options = {}) => {
 export const _internal = {
   jwtExpiryMs,
   readUsage,
-  claimBenefits,
+  claimDaily,
 };
 
 export default ScnetProxyPlugin;

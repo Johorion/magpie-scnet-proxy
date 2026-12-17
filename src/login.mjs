@@ -1,7 +1,5 @@
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { ACX_PATH, AUTH, CLIENT_CONFIG, CLIENT_DIR } from "./context.mjs";
+import { ACX_PATH, AUTH } from "./context.mjs";
+import { readClientSession } from "./client-session.mjs";
 import { acx, isSessionError, postForm, ScnetError, sessionOf } from "./http.mjs";
 import { refreshByCurrentUser, rsaEncryptPassword, sessionFromLogin } from "./session.mjs";
 
@@ -58,43 +56,22 @@ export async function activityApiKey(session, fetchImpl = globalThis.fetch) {
   return { key, baseUrl: String(data?.baseUrl ?? ""), model: String(data?.model ?? "") };
 }
 
-/** 客户端 config.json 位置：%APPDATA%\scnet-client\config.json（Electron userData）；测试可用 SCNET_CLIENT_DIR 指到夹具 */
-export function clientConfigPath() {
-  if (process.env.SCNET_CLIENT_DIR) return path.join(process.env.SCNET_CLIENT_DIR, CLIENT_CONFIG);
-  const roaming = process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming");
-  return path.join(roaming, CLIENT_DIR, CLIENT_CONFIG);
-}
-
-/** 从客户端磁盘登录态里取 accessToken + userInfo（客户端每次续期都会把新 token 写回这里） */
-export function readClientAuth() {
-  const file = clientConfigPath();
-  if (!fs.existsSync(file)) return null;
-  let cfg;
-  try {
-    cfg = JSON.parse(fs.readFileSync(file, "utf8"));
-  } catch {
-    return null;
-  }
-  const jwt = String(cfg?.accessToken ?? "").trim();
-  if (!jwt) return null;
-  const info = cfg?.userInfo ?? cfg?.cache_user_info ?? {};
-  return { jwt, info, file };
-}
-
 /**
- * 「从本机客户端导入」：拿客户端存着的 JWT，先按客户端 M() 滑一次；
- * 客户端刚续过期的话这里直接就是新的。滑不动说明客户端也过期了，让它去开一次客户端。
+ * 「从本机客户端导入」：读客户端磁盘登录态（4.3.0 是加密的 desktopActiveSession，旧版是顶层 accessToken），
+ * 先按客户端 M() 滑一次；客户端刚续过的话这里直接就是新的。
  */
 export async function importFromClient(fetchImpl = globalThis.fetch) {
-  const found = readClientAuth();
-  if (!found) throw new ScnetError("没找到超算客户端登录态：先打开一次客户端并登录（%APPDATA%\\scnet-client\\config.json）", { status: 400 });
-  let session = sessionOf(found.jwt, "");
-  let via = "client-token";
+  const found = readClientSession();
+  if (!found) {
+    throw new ScnetError("没找到超算客户端登录态：先打开一次客户端并登录（%APPDATA%\\scnet-client\\config.json）", { status: 400 });
+  }
+  let session = sessionOf(found.jwt, found.cookie ?? "");
+  let via = found.source;
   try {
     const next = await refreshByCurrentUser(session, fetchImpl);
     if (next) {
       session = next;
-      via = "client-refresh";
+      via = `${found.source}+refresh`;
     }
   } catch (error) {
     if (!isSessionError(error)) throw error;
@@ -107,7 +84,7 @@ export async function importFromClient(fetchImpl = globalThis.fetch) {
     key,
     via,
     uid: String(info.id ?? ""),
-    username: String(info.userName ?? ""),
+    userName: String(info.userName ?? ""),
     phone: String(info.mobilephoneNum ?? ""),
   };
 }

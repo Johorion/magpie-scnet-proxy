@@ -50,8 +50,15 @@ POST /acx/llm/api-key/createActivityApiKey  {}
 
 ## 每日福利
 
-`auth.checkin` 走 `published/list` → `redeem-status` → `claim-and-redeem`，magpie 打开「每日自动签到」后每天跑一次；
-同一账号 30 分钟内不重复打上游，失败原因原样写进签到结果。
+`auth.checkin` 走客户端 4.3.0 的同一套接口：
+
+1. 活动列表 `published/list` → 领取状态 `redeem-status` → 领取 `claim-and-redeem`
+   （「每日免费领 3000 万 Tokens · SCNet-Max · 7 天」就是活动 `8pL1aTrZ`）；
+2. 固定券 `POST /acx/market/coupon/activity/redeem`：`2kFHnfgb` 的 couponCode 是
+   BIOS 序列号按 `AES-128-ECB("1234567890abcdef")` 加密的 hex，`4BORvkfC` 不带 couponCode；
+   返回 `1001` 表示已领过，记进结果但不算失败。
+
+magpie 打开「每日自动签到」后每天跑一次；同一账号 30 分钟内不重复打上游，失败原因原样写进签到结果。
 
 ## 已知边界
 

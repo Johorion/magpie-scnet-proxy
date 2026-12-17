@@ -31,7 +31,17 @@ export const ACX_PATH = {
   activities: "/operation/market/activity/published/list",
   redeemStatus: "/market/coupon/redeem-status",
   claim: "/market/coupon/claim-and-redeem",
+  redeemCoupon: "/market/coupon/activity/redeem",
 };
+
+/** 客户端 4.3.0 自动领的两张固定券（compat 渲染层 redeemCoupons 原样） */
+export const FIXED_COUPONS = [
+  { activityCode: "2kFHnfgb", needsSerial: true },
+  { activityCode: "4BORvkfC", needsSerial: false },
+];
+
+/** couponCode = AES-128-ECB(BIOS 序列号, 这把 key) → hex */
+export const COUPON_AES_KEY = "1234567890abcdef";
 
 /** 客户端「登录态」在磁盘上的位置：Electron userData/config.json 的 accessToken + userInfo */
 export const CLIENT_DIR = "scnet-client";

@@ -1,4 +1,5 @@
-import { ACX_PATH } from "./context.mjs";
+import { ACX_PATH, FIXED_COUPONS } from "./context.mjs";
+import { couponCodeForSerial, serialNumber } from "./client-session.mjs";
 import { acx } from "./http.mjs";
 
 const CLAIMED = new Set([20]);
@@ -90,4 +91,54 @@ export function claimMemo(key) {
 export function rememberClaim(key, result) {
   claiming.set(key, { at: Date.now(), result });
   return result;
+}
+
+/**
+ * 客户端 4.3.0 的「固定券」自动领取（compat 渲染层 redeemCoupons）：
+ *   POST /acx/market/coupon/activity/redeem {activityCode, couponCode}
+ *   2kFHnfgb 需要把 BIOS 序列号用 AES-128-ECB(key 1234567890abcdef) 加密成 hex 当 couponCode；
+ *   4BORvkfC 不需要 couponCode。客户端领过会在 localStorage 记 coupon_redeemed_<code>_<userId>，
+ *   这里每次试一次，code 1001 = 已领过/不可领，不算失败。
+ */
+export async function redeemFixedCoupons(session, { serial, fetchImpl = globalThis.fetch } = {}) {
+  const deviceSerial = serial === undefined ? serialNumber() : String(serial ?? "");
+  const results = [];
+  for (const item of FIXED_COUPONS) {
+    const couponCode = item.needsSerial ? couponCodeForSerial(deviceSerial) : "";
+    if (item.needsSerial && !couponCode) {
+      results.push({ activityCode: item.activityCode, ok: false, message: "读不到 BIOS 序列号，跳过序列号券" });
+      continue;
+    }
+    try {
+      await acx(session, ACX_PATH.redeemCoupon, { activityCode: item.activityCode, couponCode }, "POST", fetchImpl);
+      results.push({ activityCode: item.activityCode, ok: true, message: "已领取" });
+    } catch (error) {
+      const code = String(error?.code ?? "");
+      results.push({
+        activityCode: item.activityCode,
+        ok: false,
+        message: code === "1001" ? "已领过或当前不可领（1001）" : String(error?.message ?? error),
+      });
+    }
+  }
+  return results;
+}
+
+/** 每日签到 = 活动列表领取 + 固定券，两者互不影响 */
+export async function claimDaily(session, { serial, fetchImpl = globalThis.fetch } = {}) {
+  const activities = await claimBenefits(session, fetchImpl);
+  const coupons = await redeemFixedCoupons(session, { serial, fetchImpl });
+  const won = coupons.filter((c) => c.ok);
+  const lost = coupons.filter((c) => !c.ok);
+  return {
+    ...activities,
+    coupons,
+    message: [
+      activities.message,
+      won.length ? `固定券领取 ${won.length} 张` : "",
+      lost.length ? `固定券：${lost.map((c) => `${c.activityCode} ${c.message}`).join("；")}` : "",
+    ]
+      .filter(Boolean)
+      .join(" | "),
+  };
 }

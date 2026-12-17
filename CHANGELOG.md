@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.1 — 2026-12-17
+
+- 适配客户端 4.3.0 的签到：活动领取不变（published/list → redeem-status → claim-and-redeem），
+  另加客户端在跑的「固定券」自动领取：`POST /acx/market/coupon/activity/redeem`
+  - `2kFHnfgb`：couponCode = AES-128-ECB(BIOS 序列号, "1234567890abcdef") 的 hex
+  - `4BORvkfC`：不带 couponCode
+  - 返回 `code 1001` = 已领过/当前不可领，记进结果但不判失败
+- 客户端导入支持 4.3.0：`desktopActiveSession.encrypted`（AES-256-GCM，密钥 = sha256(`["desktop-account/local-v1", userData, baseUrl, userId]`)）
+  解出 `{accessToken, userInfo, cookies}`；旧版顶层 `accessToken` 继续兼容。
+- token 过期时间优先读载荷里的 `expireTime`（桌面 token 7 天），老 JWT 仍读 `exp`。
+- 实机核对：客户端 4.3.0 里「每日免费领 3000 万 Tokens（SCNet-Max，7 天）」就是活动 `8pL1aTrZ`，
+  插件旧路径已可直接领；本次再补固定券两条。
 ## 0.4.0 — 2026-12-17
 
 重写。入口只做装配，逻辑拆进 `src/`（context / http / session / login / usage / checkin / catalog / icon）。
