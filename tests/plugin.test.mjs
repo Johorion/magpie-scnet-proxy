@@ -44,7 +44,7 @@ const route = (handlers) => async (url, init = {}) => {
   return json({ code: "404", msg: `no route ${u}` }, 404);
 };
 
-test("usage：合计条在最前，used 是百分比，resetsAt 是 ISO", async () => {
+test("usage：合计条在最前，used 是百分比，到期写 runsOutAt / runsOut（不写 resetsAt）", async () => {
   const plugin = await ScnetProxyPlugin({}, { fetch: route(baseRoutes) });
   const u = await plugin.auth.usage(async () => sessionAuth());
   assert.ok(u.windows.length >= 3);
@@ -52,8 +52,74 @@ test("usage：合计条在最前，used 是百分比，resetsAt 是 ISO", async 
   assert.equal(u.windows[0].limit, 130000000);
   assert.equal(u.windows[0].amount, 80000000);
   assert.equal(u.windows[0].used, 38.46);
-  assert.match(u.windows[0].resetsAt, /^2026-12-15T/);
+  // SCNet-Max 最早到期（2026-12-15），合计条的 runsOut 只算那一刻作废的 3000 万。
+  assert.match(u.windows[0].runsOutAt, /^2026-12-15T/);
+  assert.equal(u.windows[0].runsOut, 30000000);
+  assert.equal(u.windows[0].resetsAt, undefined);
+  for (const w of u.windows) assert.equal(w.resetsAt, undefined, `${w.name} 不应带周期重置字段`);
+  const glm = u.windows.find((w) => w.name === "GLM-5.4");
+  const scnet = u.windows.find((w) => w.name === "SCNet-Max");
+  assert.match(glm.runsOutAt, /^2027-01-07T/);
+  assert.equal(glm.runsOut, 50000000);
+  assert.match(scnet.runsOutAt, /^2026-12-15T/);
+  assert.equal(scnet.runsOut, 30000000);
   assert.match(u.balance, /可用 8000 万 \/ 1\.3 亿/);
+});
+
+test("usage：多批到期 / 无到期日时，runsOut 只算在该时刻作废的余额", async () => {
+  const handlers = {
+    ...baseRoutes,
+    "/charge/account/llmapi/resource/list/statistics": () =>
+      json({
+        code: "0",
+        data: {
+          list: [
+            { resourceId: "GLM-5.4", purchaseCount: 100, balance: 40, expireTime: "2027-01-07", status: "enable" },
+            { resourceId: "GLM-5.4", purchaseCount: 100, balance: 60, expireTime: "2027-01-26", status: "enable" },
+            { resourceId: "SCNet-Max", purchaseCount: 50, balance: 20, expireTime: "2027-01-07", status: "enable" },
+            { resourceId: "SCNet-Max", purchaseCount: 50, balance: 30, expireTime: "2027-01-07", status: "enable" },
+            { resourceId: "Forever", purchaseCount: 10, balance: 5, expireTime: "", status: "enable" },
+            { resourceId: "SCNet-Max", purchaseCount: 50, balance: 99, expireTime: "2026-12-01", status: "disable" },
+          ],
+        },
+      }),
+  };
+  const plugin = await ScnetProxyPlugin({}, { fetch: route(handlers) });
+  const u = await plugin.auth.usage(async () => sessionAuth());
+  assert.equal(u.error, undefined);
+  const byName = (n) => u.windows.find((w) => w.name === n);
+  const total = u.windows[0];
+  assert.equal(total.name, "额度");
+  assert.equal(total.limit, 310);
+  assert.equal(total.amount, 155);
+  // 最早到期的模型窗口是 SCNet-Max（两批都在 2027-01-07）：只计它剩余的 50，
+  // 不计 GLM-5.4（2027-01-26）和永不过期批次的余额。
+  assert.match(total.runsOutAt, /^2027-01-07T/);
+  assert.equal(total.runsOut, 50);
+  assert.equal(total.resetsAt, undefined);
+
+  const glm = byName("GLM-5.4");
+  assert.equal(glm.limit, 200);
+  assert.equal(glm.amount, 100);
+  assert.equal(glm.used, 50);
+  assert.match(glm.runsOutAt, /^2027-01-26T/);
+  assert.equal(glm.runsOut, 100);
+  assert.equal(glm.resetsAt, undefined);
+
+  const scnet = byName("SCNet-Max");
+  assert.equal(scnet.limit, 100);
+  assert.equal(scnet.amount, 50);
+  assert.equal(scnet.used, 50);
+  assert.match(scnet.runsOutAt, /^2027-01-07T/);
+  assert.equal(scnet.runsOut, 50);
+  assert.equal(scnet.resetsAt, undefined);
+
+  // 没有 expireTime 的批次没有到期日：不写 runsOutAt，也不臆造作废金额。
+  const forever = byName("Forever");
+  assert.equal(forever.amount, 5);
+  assert.equal("runsOutAt" in forever, false);
+  assert.equal("runsOut" in forever, false);
+  assert.equal("resetsAt" in forever, false);
 });
 
 test("usage：额度接口 401 时先续期再重试，并把新 session 写回账号", async () => {
