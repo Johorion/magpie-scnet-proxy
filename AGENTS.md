@@ -22,7 +22,7 @@ auth.refresh（到点自动跑）→ src/session.mjs renewSession
 | `src/http.mjs` | postForm / acx（Token 头 + Cookie）、ScnetError、isSessionError |
 | `src/session.mjs` | JWT exp、RSA 密码加密、续期三链（renewSession） |
 | `src/login.mjs` | 短信、密码、客户端导入、活动 API Key |
-| `src/usage.mjs` | 免费额度 → magpie 窗口（used/amount/limit/resetsAt） |
+| `src/usage.mjs` | 免费额度 → magpie 窗口（used/amount/limit/runsOutAt/runsOut；到期作废不是周期重置，不写 resetsAt） |
 | `src/checkin.mjs` | 每日福利领取 |
 | `src/catalog.mjs` / `src/icon.mjs` | 静态模型表 / 图标（icon 与 package.json magpie.icon 必须同值） |
 | `index.mjs` | 只做装配：config / auth(loader/usage/checkin/refresh/methods) / provider.models |
